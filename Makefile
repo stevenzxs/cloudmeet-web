@@ -70,6 +70,11 @@ deploy-lib-jitsi-meet:
 	cp \
 		$(LIBJITSIMEET_DIR)/dist/umd/lib-jitsi-meet.* \
 		$(DEPLOY_DIR)
+	# Guard empty extdisco <services/> responses: the stock parser calls
+	# querySelectorAll on a plain object and spams the console on every join.
+	# Skip the DOM parse unless the response is actually an Element.
+	sed -i 's|):xa(e,":scope>services>service")|):"function"==typeof(null==e?void 0:e.querySelectorAll)?xa(e,":scope>services>service")|; s|username:Ia(e,"username")}));const|username:Ia(e,"username")})):void 0;const|' $(DEPLOY_DIR)/lib-jitsi-meet.min.js
+	grep -c 'typeof(null==e?void 0:e.querySelectorAll)' $(DEPLOY_DIR)/lib-jitsi-meet.min.js | grep -q '^1$$'
 
 deploy-olm:
 	cp \
