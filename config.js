@@ -2097,10 +2097,13 @@ if (enableJaaS) {
     config.roomPasswordNumberOfDigits = 10; // skip re-adding it (do not remove comment)
 }
 
-// Append to the persistent Jitsi /config/custom-config.js after backend gates
-// pass. configOverwrite filters this key on stable-11248. This flag controls
-// presentation only; it never grants authority or replaces server validation.
+// CloudMeet product builds expose the transfer action by default. An explicit
+// false is retained as a fail-closed presentation override. This controls only
+// presentation; it never grants authority or replaces server validation.
 (function () {
+    if (config.cloudmeetHostTransferEnabled === undefined) {
+        config.cloudmeetHostTransferEnabled = true;
+    }
     if (config.cloudmeetHostTransferEnabled !== true) return;
     var buttons = config.customParticipantMenuButtons || [];
     if (buttons.some(function (button) { return button.id === 'cloudmeet-transfer-host'; })) return;
