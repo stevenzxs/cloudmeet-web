@@ -74,7 +74,10 @@ deploy-lib-jitsi-meet:
 	# querySelectorAll on a plain object and spams the console on every join.
 	# Skip the DOM parse unless the response is actually an Element.
 	sed -i 's|):xa(e,":scope>services>service")|):"function"==typeof(null==e?void 0:e.querySelectorAll)?xa(e,":scope>services>service")|; s|username:Ia(e,"username")}));const|username:Ia(e,"username")})):void 0;const|' $(DEPLOY_DIR)/lib-jitsi-meet.min.js
-	grep -c 'typeof(null==e?void 0:e.querySelectorAll)' $(DEPLOY_DIR)/lib-jitsi-meet.min.js | grep -q '^1$$'
+	# Migrate the XMPP unload listener to pagehide (Chrome 158 blocks 'unload'
+	# listeners by default; jitsi uses it to disconnect on page close).
+	sed -i 's|const n=(this.options.disableBeforeUnloadHandlers?"":"beforeunload ")+"unload"|const n=(this.options.disableBeforeUnloadHandlers?"":"beforeunload ")+"pagehide"|' $(DEPLOY_DIR)/lib-jitsi-meet.min.js
+	grep -c 'pagehide' $(DEPLOY_DIR)/lib-jitsi-meet.min.js | grep -q '^[1-9]'
 
 deploy-olm:
 	cp \

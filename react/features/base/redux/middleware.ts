@@ -19,7 +19,10 @@ const throttledPersistState = throttle(state => PersistenceRegistry.persistState
 // We need the <tt>if</tt> because it appears that on mobile the polyfill is not
 // executed yet.
 if (typeof window.addEventListener === 'function') {
-    window.addEventListener('unload', () => {
+    // 'unload' is deprecated and blocked by modern browsers; 'pagehide' fires
+    // for both real unloads and bfcache eviction, and flushing in both cases
+    // is harmless (state persistence is idempotent).
+    window.addEventListener('pagehide', () => {
         throttledPersistState.flush();
     });
 }
