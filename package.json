@@ -132,7 +132,8 @@
     "uuid": "14.0.0",
     "wasm-check": "2.0.1",
     "windows-iana": "3.1.0",
-    "zxcvbn": "4.4.2"
+    "zxcvbn": "4.4.2",
+    "strophe.js": "file:vendor/strophe.js-1.5.0.tgz"
   },
   "devDependencies": {
     "@babel/core": "7.29.6",
@@ -222,6 +223,7 @@
     "@types/react-dom": "17.0.14"
   },
   "overrides": {
-    "hermes-compiler": "0.16.0"
+    "hermes-compiler": "0.16.0",
+    "strophe.js": "$strophe.js"
   }
 }
