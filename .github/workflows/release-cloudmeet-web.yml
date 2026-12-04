@@ -1,6 +1,6 @@
 name: Release CloudMeet Web
 
-on:
+"on":
   workflow_dispatch:
 
 permissions:

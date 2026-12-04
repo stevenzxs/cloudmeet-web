@@ -4,7 +4,7 @@ const fs = require('node:fs')
 
 test('release workflow allocates on main and builds the committed ledger SHA', () => {
   const workflow = fs.readFileSync('.github/workflows/release-cloudmeet-web.yml', 'utf8')
-  assert.match(workflow, /workflow_dispatch:/)
+  assert.match(workflow, /^"on":\n\s+workflow_dispatch:/m)
   assert.match(workflow, /if:\s*github\.ref\s*==\s*'refs\/heads\/main'/)
   assert.match(workflow, /concurrency:\n\s+group:\s*cloudmeet-web-release-main\n\s+cancel-in-progress:\s*false/)
   assert.match(workflow, /version-ledger\.cjs/)
