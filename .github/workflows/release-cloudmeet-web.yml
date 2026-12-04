@@ -1,0 +1,114 @@
+name: Release CloudMeet Web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudmeet-web-release-main
+  cancel-in-progress: false
+
+jobs:
+  allocate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.allocate-version.outputs.version }}
+      commit_sha: ${{ steps.commit-ledger.outputs.commit_sha }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Allocate release version
+        id: allocate-version
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          result="$(node deploy/version-ledger.cjs --ledger=deploy/version-ledger.json --run-id="$RUN_ID" --output="$RUNNER_TEMP/version-result.json")"
+          version="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).version)' "$result")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Commit allocated version
+        id: commit-ledger
+        env:
+          VERSION: ${{ steps.allocate-version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/version-ledger.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): allocate CloudMeet Web version $VERSION"
+          fi
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:main
+
+  build-archive:
+    needs: allocate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout allocated main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.allocate.outputs.commit_sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Build Web bundles
+        run: make compile
+      - name: Run release contract tests
+        run: node --test deploy/*.test.cjs
+      - name: Stage Web deploy assets (exclude local deploy hook)
+        run: make deploy-init deploy-appbundle deploy-rnnoise-binary deploy-excalidraw deploy-tflite deploy-meet-models deploy-mediapipe-segmentation deploy-lib-jitsi-meet deploy-olm deploy-tf-wasm deploy-css deploy-face-landmarks
+      - name: Assemble CloudMeet Web package
+        env:
+          VERSION: ${{ needs.allocate.outputs.version }}
+        run: |
+          node deploy/package-web.cjs --source="$GITHUB_WORKSPACE" --output="$RUNNER_TEMP/package"
+          archive="cloudmeet-web-${VERSION}.tar.bz2"
+          tar -cjf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/package" cloudmeet-web
+          tar -tjf "$RUNNER_TEMP/$archive" > "$RUNNER_TEMP/archive-files.txt"
+          grep -q '^cloudmeet-web/index.html$' "$RUNNER_TEMP/archive-files.txt"
+          if grep -E '(^|/)\.env($|/)|(^|/)node_modules(/|$)|(^|/)\.git(/|$)|(^|/)deploy-local\.sh$|\.tar\.bz2$' "$RUNNER_TEMP/archive-files.txt"; then
+            echo "Release archive contains forbidden files or nested archive" >&2
+            exit 1
+          fi
+          sha256sum "$RUNNER_TEMP/$archive" > "$RUNNER_TEMP/$archive.sha256"
+      - name: Upload release assets artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudmeet-web-${{ needs.allocate.outputs.version }}
+          path: |
+            ${{ runner.temp }}/cloudmeet-web-${{ needs.allocate.outputs.version }}.tar.bz2
+            ${{ runner.temp }}/cloudmeet-web-${{ needs.allocate.outputs.version }}.tar.bz2.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release:
+    needs: [allocate, build-archive]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout allocated release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.allocate.outputs.commit_sha }}
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudmeet-web-${{ needs.allocate.outputs.version }}
+          path: release-assets
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.allocate.outputs.version }}
+        run: gh release create "v${VERSION}" "release-assets/cloudmeet-web-${VERSION}.tar.bz2" "release-assets/cloudmeet-web-${VERSION}.tar.bz2.sha256" --repo "$GITHUB_REPOSITORY" --title "CloudMeet Web ${VERSION}" --notes "Deployable CloudMeet Web archive. Top-level directory: cloudmeet-web/. SHA-256 checksum is published alongside the archive. This workflow does not deploy to servers."

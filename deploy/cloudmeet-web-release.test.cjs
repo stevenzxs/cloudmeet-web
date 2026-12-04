@@ -1,0 +1,23 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+
+const skillPath = path.resolve(__dirname, '..', 'skills', 'cloudmeet-web-help', 'SKILL.md')
+
+test('help skill defaults to release, monitors exact run, then offers deployment without deploying', async () => {
+  const skill = await fs.readFile(skillPath, 'utf8')
+  assert.match(skill, /default to starting.*release/i)
+  assert.match(skill, /trigger_workflow/)
+  assert.match(skill, /exactly once/i)
+  assert.match(skill, /get_run/)
+  assert.match(skill, /terminal/i)
+  assert.match(skill, /only after.*success/i)
+  assert.match(skill, /ask.*whether.*deployment/i)
+  assert.match(skill, /never.*deploy/i)
+  assert.match(skill, /status-only/i)
+  assert.match(skill, /cloudmeet-web-<version>\.tar\.bz2/)
+  assert.match(skill, /cloudmeet-web\//)
+  assert.match(skill, /\.tar\.bz2\.sha256/)
+  assert.doesNotMatch(skill, /(?:ssh_upload|ssh_exec)\s*\(|docker compose[^\n]*\bup\b/i)
+})
