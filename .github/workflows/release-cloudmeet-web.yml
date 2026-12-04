@@ -111,4 +111,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.allocate.outputs.version }}
-        run: gh release create "v${VERSION}" "release-assets/cloudmeet-web-${VERSION}.tar.bz2" "release-assets/cloudmeet-web-${VERSION}.tar.bz2.sha256" --repo "$GITHUB_REPOSITORY" --title "CloudMeet Web ${VERSION}" --notes "Deployable CloudMeet Web archive. Top-level directory: cloudmeet-web/. SHA-256 checksum is published alongside the archive. This workflow does not deploy to servers."
+        run: >-
+          gh release create "v${VERSION}" "release-assets/cloudmeet-web-${VERSION}.tar.bz2" "release-assets/cloudmeet-web-${VERSION}.tar.bz2.sha256"
+          --repo "$GITHUB_REPOSITORY"
+          --title "CloudMeet Web ${VERSION}"
+          --notes "Deployable CloudMeet Web archive. Top-level directory: cloudmeet-web/. SHA-256 checksum is published alongside the archive. This workflow does not deploy to servers."

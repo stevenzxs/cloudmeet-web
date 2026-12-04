@@ -1,9 +1,14 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const YAML = require('yaml')
 
 test('release workflow allocates on main and builds the committed ledger SHA', () => {
   const workflow = fs.readFileSync('.github/workflows/release-cloudmeet-web.yml', 'utf8')
+  const parsed = YAML.parseDocument(workflow)
+  assert.deepEqual(parsed.errors, [], 'release workflow must be valid YAML')
+  const parsedWorkflow = YAML.parse(workflow)
+  assert.ok(parsedWorkflow.on?.workflow_dispatch !== undefined)
   assert.match(workflow, /^on:\n\s+workflow_dispatch:\s*$/m)
   assert.match(workflow, /if:\s*github\.ref\s*==\s*'refs\/heads\/main'/)
   assert.match(workflow, /concurrency:\n\s+group:\s*cloudmeet-web-release-main\n\s+cancel-in-progress:\s*false/)
