@@ -92,8 +92,102 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  publish-release:
+  publish-image:
     needs: [allocate, build-archive]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image-name.outputs.image }}
+      digest: ${{ steps.build-push.outputs.digest }}
+    steps:
+      - name: Checkout allocated release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.allocate.outputs.commit_sha }}
+      - name: Download release archive
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudmeet-web-${{ needs.allocate.outputs.version }}
+          path: release-assets
+      - name: Check out pinned Jitsi lifecycle rootfs
+        uses: actions/checkout@v4
+        with:
+          repository: jitsi/docker-jitsi-meet
+          ref: 276801c7fd4233f7288ba95bd132c219852c7ac7
+          path: lifecycle
+      - name: Assemble image build context
+        env:
+          VERSION: ${{ needs.allocate.outputs.version }}
+        run: |
+          set -euo pipefail
+          archive="release-assets/cloudmeet-web-${VERSION}.tar.bz2"
+          expected="$(cut -d' ' -f1 "release-assets/cloudmeet-web-${VERSION}.tar.bz2.sha256")"
+          actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+          test "$actual" = "$expected" || { echo "Release archive digest mismatch" >&2; exit 1; }
+          context="$RUNNER_TEMP/image-context"
+          mkdir -p "$context"
+          tar -xjf "$archive" -C "$context"
+          mv "$context/cloudmeet-web" "$context/payload"
+          cp -a lifecycle/web/rootfs "$context/rootfs"
+          cp deploy/Dockerfile "$context/Dockerfile"
+          test -s "$context/payload/libs/app.bundle.min.js"
+          test -f "$context/payload/interface_config.js"
+          test -f "$context/payload/css/all.css"
+          test -f "$context/payload/css/custom.css"
+          test -f "$context/payload/robots.txt"
+          test -d "$context/rootfs"
+      - name: Set image name
+        id: image-name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Docker image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ needs.allocate.outputs.version }}
+            type=raw,value=v${{ needs.allocate.outputs.version }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.allocate.outputs.commit_sha }}
+      - name: Build and publish multi-platform image
+        id: build-push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/image-context
+          file: ${{ runner.temp }}/image-context/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            SOURCE_COMMIT=${{ needs.allocate.outputs.commit_sha }}
+      - name: Record image reference
+        env:
+          IMAGE: ${{ steps.image-name.outputs.image }}
+          VERSION: ${{ needs.allocate.outputs.version }}
+          DIGEST: ${{ steps.build-push.outputs.digest }}
+        run: |
+          {
+            echo "### Container image"
+            echo "- Tag: \`${IMAGE}:${VERSION}\` (also \`${IMAGE}:v${VERSION}\`)"
+            echo "- Immutable digest: \`${IMAGE}@${DIGEST}\`"
+            echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-release:
+    needs: [allocate, build-archive, publish-image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -111,8 +205,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.allocate.outputs.version }}
+          IMAGE: ${{ needs.publish-image.outputs.image }}
+          IMAGE_DIGEST: ${{ needs.publish-image.outputs.digest }}
         run: >-
           gh release create "v${VERSION}" "release-assets/cloudmeet-web-${VERSION}.tar.bz2" "release-assets/cloudmeet-web-${VERSION}.tar.bz2.sha256"
           --repo "$GITHUB_REPOSITORY"
           --title "CloudMeet Web ${VERSION}"
-          --notes "Deployable CloudMeet Web archive. Top-level directory: cloudmeet-web/. SHA-256 checksum is published alongside the archive. This workflow does not deploy to servers."
+          --notes "Deployable CloudMeet Web archive. Top-level directory: cloudmeet-web/. SHA-256 checksum is published alongside the archive. Multi-platform container image (linux/amd64, linux/arm64): ${IMAGE}:${VERSION} (also ${IMAGE}:v${VERSION}); immutable digest: ${IMAGE}@${IMAGE_DIGEST} (pin this digest as IMAGE_WEB for the cloudmeet-web Compose service). This workflow does not deploy to servers."

@@ -11,9 +11,9 @@ test('package staging contains Web runtime payload under cloudmeet-web and exclu
   const output = path.join(temp, 'staging')
   await fs.mkdir(source, { recursive: true })
   for (const relative of [
-    'index.html', 'config.js', 'LICENSE', 'lang/main.json', 'css/all.css',
+    'index.html', 'config.js', 'LICENSE', 'lang/main.json', 'css/all.css', 'css/custom.css',
     'fonts/font.woff2', 'images/logo.png', 'libs/app.bundle.min.js',
-    'static/close.html', 'sounds/tone.wav', 'resources/version.txt', 'resources/private.json',
+    'static/close.html', 'sounds/tone.wav', 'resources/version.txt', 'resources/robots.txt', 'resources/private.json',
     '.env', 'node_modules/pkg/index.js', '.git/config', 'deploy-local.sh'
   ]) {
     const file = path.join(source, relative)
@@ -25,8 +25,11 @@ test('package staging contains Web runtime payload under cloudmeet-web and exclu
   const files = await fs.readdir(root, { recursive: true })
   assert.ok(files.includes('index.html'))
   assert.ok(files.includes(path.join('css', 'all.css')))
+  assert.ok(files.includes(path.join('css', 'custom.css')))
   assert.ok(files.includes(path.join('libs', 'app.bundle.min.js')))
   assert.ok(files.includes(path.join('resources', 'version.txt')))
+  assert.ok(files.includes(path.join('resources', 'robots.txt')))
+  assert.ok(files.includes('robots.txt'), 'robots.txt must be served from the package root')
   assert.ok(!files.includes(path.join('resources', 'private.json')))
   assert.ok(!files.some(file => /(^|[\\/])(?:\.env|node_modules|\.git|deploy-local\.sh)(?:$|[\\/])/.test(file)))
   assert.equal(path.basename(root), 'cloudmeet-web')
