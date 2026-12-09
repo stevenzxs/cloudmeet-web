@@ -1,7 +1,7 @@
 local http = require 'net.http'
 local json = require 'cjson.safe'
 local timer = require 'util.timer'
-local Queue = require 'transcript_delivery_queue'
+local Queue = module:require 'transcript_delivery_queue'
 
 local endpoint = module:get_option_string('transcript_delivery_endpoint')
 local service_token = module:get_option_string('transcript_delivery_service_token')
