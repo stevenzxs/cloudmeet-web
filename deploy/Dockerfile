@@ -17,6 +17,12 @@ RUN apt-dpkg-wrap apt-get update && apt-dpkg-wrap apt-get install -y --no-instal
     && chown s6:s6 /storage && rm -f /etc/nginx/conf.d/default.conf \
     && rm -rf /var/lib/nginx && ln -s /run/web/tmp /var/lib/nginx && apt-cleanup
 COPY rootfs/ /
+# Re-resolve the prosody upstream per request: static proxy_pass hostnames are
+# resolved once at nginx startup and turn into 502s after the prosody container
+# is recreated. Rewrite the XMPP BOSH/WebSocket proxy lines to variable form;
+# requires NGINX_RESOLVER (Docker DNS) in the runtime environment.
+RUN sed -i 's|proxy_pass {{ \$XMPP_BOSH_URL_BASE }}/|set $xmpp_bosh_upstream {{ $XMPP_BOSH_URL_BASE }}; proxy_pass $xmpp_bosh_upstream/|' /defaults/meet.conf \
+    && test "$(grep -c 'proxy_pass \$xmpp_bosh_upstream/' /defaults/meet.conf)" -ge 3
 COPY payload/ /usr/share/jitsi-meet/
 # Static bundles (app.bundle.min.js ~3.6MB) dominate join time on slow links.
 # The runtime nginx config is rendered from this template; conf.d is not included.
