@@ -16,9 +16,19 @@ MiddlewareRegistry.register(({ dispatch, getState }) => next => action => {
     switch (action.type) {
     case TRANSCRIBER_LEFT: {
         if (action.abruptly) {
-            dispatch(showErrorNotification({
-                titleKey: 'transcribing.failed'
-            }));
+            // When transcription is intentionally stopped, Jigasi can exit the MUC
+            // before its final OFF presence is processed locally. By then the stop
+            // intent may already be cleared once metadata flips isTranscribingEnabled
+            // to false, so check both the intent and the room metadata.
+            const state = getState();
+            const intentionalStop = Boolean(state['features/recording'].stopRecordingIntent?.transcription)
+                || state['features/base/conference'].metadata?.recording?.isTranscribingEnabled === false;
+
+            if (!intentionalStop) {
+                dispatch(showErrorNotification({
+                    titleKey: 'transcribing.failed'
+                }));
+            }
 
             // TRANSCRIBER_LEFT resets subtitles state to default (_hasError: false).
             // If we're in the coordinated start flow, we need _hasError = true

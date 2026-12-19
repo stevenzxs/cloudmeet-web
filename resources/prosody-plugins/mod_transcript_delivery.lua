@@ -44,11 +44,13 @@ module:hook('jitsi-transcript-received', function(event)
         or type(segment_id) ~= 'string' or segment_id == '' then return end
 
     local speaker = transcript.participant and transcript.participant.id or nil
+    local speaker_name = transcript.participant and transcript.participant.name or nil
+    if type(speaker_name) ~= 'string' or speaker_name == '' then speaker_name = nil end
     local room_name = room.jid:match('^([^@]+)@')
     if not room_name then return end
     local accepted = queue:enqueue({
         roomName = room_name, meetingInstanceId = transcript.session_id,
-        segmentId = segment_id, timestamp = timestamp, text = text, speakerId = speaker
+        segmentId = segment_id, timestamp = timestamp, text = text, speakerId = speaker, speakerName = speaker_name
     })
     if not accepted then
         module:log('error', 'Transcript queue capacity reached or room paused; room=%s depth=%d overflow=%d',

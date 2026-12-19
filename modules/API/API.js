@@ -921,8 +921,13 @@ function initCommands() {
                 });
             }
 
-            APP.store.dispatch(toggleScreenshotCaptureSummary(false));
-            conference.stopRecording(activeSession?.id);
+            // Only stop the Jibri session when one is actually active; a
+            // transcription-only stop has no session id and would fail with
+            // item-not-found.
+            if (activeSession) {
+                APP.store.dispatch(toggleScreenshotCaptureSummary(false));
+                conference.stopRecording(activeSession.id);
+            }
         },
         'initiate-private-chat': participantId => {
             const state = APP.store.getState();
