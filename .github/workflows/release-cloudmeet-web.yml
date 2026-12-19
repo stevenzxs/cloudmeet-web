@@ -107,7 +107,7 @@ jobs:
         with:
           ref: ${{ needs.allocate.outputs.commit_sha }}
       - name: Download release archive
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cloudmeet-web-${{ needs.allocate.outputs.version }}
           path: release-assets
@@ -197,7 +197,7 @@ jobs:
         with:
           ref: ${{ needs.allocate.outputs.commit_sha }}
       - name: Download release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cloudmeet-web-${{ needs.allocate.outputs.version }}
           path: release-assets
