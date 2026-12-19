@@ -3,7 +3,8 @@ import ReducerRegistry from '../base/redux/ReducerRegistry';
 
 import {
     TRANSCRIBER_JOINED,
-    TRANSCRIBER_LEFT
+    TRANSCRIBER_LEFT,
+    TRANSCRIPTION_STOP_REQUESTED
 } from './actionTypes';
 
 /**
@@ -30,12 +31,14 @@ function _getInitialState() {
          *
          * @type { string }
          */
-        transcriberJID: null
+        transcriberJID: null,
+        lastStopRequestedAt: null
     };
 }
 
 export interface ITranscribingState {
     isTranscribing: boolean;
+    lastStopRequestedAt?: number | null;
     transcriberJID?: string | null;
 }
 
@@ -72,6 +75,11 @@ ReducerRegistry.register<ITranscribingState>('features/transcribing',
                 ...state,
                 isTranscribing: false,
                 transcriberJID: undefined
+            };
+        case TRANSCRIPTION_STOP_REQUESTED:
+            return {
+                ...state,
+                lastStopRequestedAt: action.timestamp
             };
         default:
             return state;

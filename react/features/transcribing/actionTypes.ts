@@ -20,3 +20,9 @@ export const TRANSCRIBER_JOINED = 'TRANSCRIBER_JOINED';
  * @private
  */
 export const TRANSCRIBER_LEFT = 'TRANSCRIBER_LEFT';
+
+/**
+ * Records the timestamp of the latest intentional transcription stop request,
+ * so a slow Jigasi exit after a rapid close/reopen is not mistaken for a crash.
+ */
+export const TRANSCRIPTION_STOP_REQUESTED = 'TRANSCRIPTION_STOP_REQUESTED';

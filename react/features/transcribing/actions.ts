@@ -1,7 +1,21 @@
 import {
     TRANSCRIBER_JOINED,
-    TRANSCRIBER_LEFT
+    TRANSCRIBER_LEFT,
+    TRANSCRIPTION_STOP_REQUESTED
 } from './actionTypes';
+
+/**
+ * Records that transcription was intentionally stopped locally.
+ *
+ * @param {number} timestamp - Epoch milliseconds of the stop request.
+ * @returns {{ type: TRANSCRIPTION_STOP_REQUESTED, timestamp: number }}
+ */
+export function transcriptionStopRequested(timestamp: number) {
+    return {
+        type: TRANSCRIPTION_STOP_REQUESTED,
+        timestamp
+    };
+}
 
 /**
  * Notify that the transcriber, with a unique ID, has joined.

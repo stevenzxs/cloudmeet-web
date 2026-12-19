@@ -1,9 +1,11 @@
 import MiddlewareRegistry from '../base/redux/MiddlewareRegistry';
 import { showErrorNotification } from '../notifications/actions';
 import { maybeNotifyRecordingStart, maybeNotifyRecordingStop } from '../recording/middleware';
+import { SET_REQUESTING_SUBTITLES } from '../subtitles/actionTypes';
 import { setSubtitlesError } from '../subtitles/actions.any';
 
 import { TRANSCRIBER_LEFT } from './actionTypes';
+import { transcriptionStopRequested } from './actions';
 import './subscriber';
 
 /**
@@ -21,8 +23,12 @@ MiddlewareRegistry.register(({ dispatch, getState }) => next => action => {
             // intent may already be cleared once metadata flips isTranscribingEnabled
             // to false, so check both the intent and the room metadata.
             const state = getState();
+            const lastStopRequestedAt = state['features/transcribing'].lastStopRequestedAt;
+            const recentIntentionalStop = typeof lastStopRequestedAt === 'number'
+                && Date.now() - lastStopRequestedAt < 10_000;
             const intentionalStop = Boolean(state['features/recording'].stopRecordingIntent?.transcription)
-                || state['features/base/conference'].metadata?.recording?.isTranscribingEnabled === false;
+                || state['features/base/conference'].metadata?.recording?.isTranscribingEnabled === false
+                || recentIntentionalStop;
 
             if (!intentionalStop) {
                 dispatch(showErrorNotification({
@@ -50,6 +56,11 @@ MiddlewareRegistry.register(({ dispatch, getState }) => next => action => {
         }
         break;
     }
+    case SET_REQUESTING_SUBTITLES:
+        if (action.enabled === false) {
+            dispatch(transcriptionStopRequested(Date.now()));
+        }
+        break;
     }
 
     return next(action);
