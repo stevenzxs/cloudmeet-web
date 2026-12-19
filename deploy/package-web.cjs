@@ -14,7 +14,24 @@ async function exists(file) {
   }
 }
 
-async function assemblePackage({ sourceDir, outputDir }) {
+async function versionHtmlAssets(directory, version) {
+  const safeVersion = String(version || process.env.VERSION || 'dev').replace(/[^A-Za-z0-9._-]/g, '')
+  const entries = await fs.readdir(directory, { withFileTypes: true })
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name)
+    if (entry.isDirectory() && entry.name === 'static') {
+      await versionHtmlAssets(fullPath, safeVersion)
+    } else if (entry.isFile() && entry.name.endsWith('.html')) {
+      const html = await fs.readFile(fullPath, 'utf8')
+      const versioned = html
+        .replace(/(\.(?:js|css))\?v=[^"'\s<>]*/g, `$1?v=${safeVersion}`)
+        .replace(/(href=["'][^"']*css\/all\.css)(?!["'][^"']*\?v=)(["'])/g, `$1?v=${safeVersion}$2`)
+      if (versioned !== html) await fs.writeFile(fullPath, versioned)
+    }
+  }
+}
+
+async function assemblePackage({ sourceDir, outputDir, version }) {
   if (!sourceDir || !outputDir) throw new TypeError('sourceDir and outputDir are required')
   const source = path.resolve(sourceDir)
   const root = path.resolve(outputDir, 'cloudmeet-web')
@@ -49,6 +66,7 @@ async function assemblePackage({ sourceDir, outputDir }) {
   await fs.copyFile(path.join(source, 'css', 'all.css'), path.join(root, 'css', 'all.css'))
   await fs.copyFile(path.join(source, 'css', 'custom.css'), path.join(root, 'css', 'custom.css'))
   await fs.copyFile(path.join(source, 'resources', 'robots.txt'), path.join(root, 'robots.txt'))
+  await versionHtmlAssets(root, version)
   return root
 }
 
@@ -58,8 +76,8 @@ async function main(args) {
     if (!match) throw new Error(`Expected --name=value argument: ${arg}`)
     return [match[1], match[2]]
   }))
-  if (!options.source || !options.output) throw new Error('Usage: node deploy/package-web.cjs --source=PATH --output=PATH')
-  console.log(await assemblePackage({ sourceDir: options.source, outputDir: options.output }))
+  if (!options.source || !options.output) throw new Error('Usage: node deploy/package-web.cjs --source=PATH --output=PATH [--version=VERSION]')
+  console.log(await assemblePackage({ sourceDir: options.source, outputDir: options.output, version: options.version }))
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(error => {

@@ -72,7 +72,7 @@ jobs:
         env:
           VERSION: ${{ needs.allocate.outputs.version }}
         run: |
-          node deploy/package-web.cjs --source="$GITHUB_WORKSPACE" --output="$RUNNER_TEMP/package"
+          node deploy/package-web.cjs --source="$GITHUB_WORKSPACE" --output="$RUNNER_TEMP/package" --version="${VERSION}"
           archive="cloudmeet-web-${VERSION}.tar.bz2"
           tar -cjf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/package" cloudmeet-web
           tar -tjf "$RUNNER_TEMP/$archive" > "$RUNNER_TEMP/archive-files.txt"

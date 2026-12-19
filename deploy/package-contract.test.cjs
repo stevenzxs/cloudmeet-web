@@ -21,7 +21,12 @@ test('package staging contains Web runtime payload under cloudmeet-web and exclu
     await fs.writeFile(file, relative)
   }
 
-  const root = await assemblePackage({ sourceDir: source, outputDir: output })
+  await fs.writeFile(path.join(source, 'index.html'), '<script src="libs/app.bundle.min.js?v=139"></script><link rel="stylesheet" href="css/all.css">')
+  await fs.writeFile(path.join(source, 'static', 'prejoin.html'), '<script src="libs/lib-jitsi-meet.min.js?v=139.1"></script>')
+  const root = await assemblePackage({ sourceDir: source, outputDir: output, version: '0.0.7' })
+  assert.match(await fs.readFile(path.join(root, 'index.html'), 'utf8'), /libs\/app\.bundle\.min\.js\?v=0\.0\.7/)
+  assert.match(await fs.readFile(path.join(root, 'index.html'), 'utf8'), /href="css\/all\.css\?v=0\.0\.7"/)
+  assert.match(await fs.readFile(path.join(root, 'static', 'prejoin.html'), 'utf8'), /libs\/lib-jitsi-meet\.min\.js\?v=0\.0\.7/)
   const files = await fs.readdir(root, { recursive: true })
   assert.ok(files.includes('index.html'))
   assert.ok(files.includes(path.join('css', 'all.css')))
